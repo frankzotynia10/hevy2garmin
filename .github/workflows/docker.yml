@@ -1,7 +1,7 @@
 name: Build & Deploy Image
 
 # Builds ghcr.io/frankzotynia10/hevy2garmin on every push to main (after tests),
-# then asks n8n to redeploy on Andromeda. Before this workflow the image was
+# then asks n8n to redeploy the container. Before this workflow the image was
 # built by hand, so merged fixes never reached the running container.
 
 on:
@@ -59,15 +59,16 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger n8n deploy (pulls hevy2garmin on Andromeda)
+      - name: Trigger n8n deploy
         env:
           N8N_DEPLOY_SECRET: ${{ secrets.N8N_DEPLOY_SECRET }}
+          N8N_DEPLOY_WEBHOOK_URL: ${{ secrets.N8N_DEPLOY_WEBHOOK_URL }}
         run: |
-          if [ -z "$N8N_DEPLOY_SECRET" ]; then
-            echo "::warning::N8N_DEPLOY_SECRET not set on this repo; image pushed but not deployed. Run 'docker compose pull && docker compose up -d' in the hevy2garmin compose project."
+          if [ -z "$N8N_DEPLOY_SECRET" ] || [ -z "$N8N_DEPLOY_WEBHOOK_URL" ]; then
+            echo "::warning::N8N_DEPLOY_SECRET or N8N_DEPLOY_WEBHOOK_URL not set on this repo; image pushed but not deployed. Run 'docker compose pull && docker compose up -d' in the hevy2garmin compose project."
             exit 0
           fi
-          curl -fsS -X POST https://n8n.mayfairlabs.cloud/webhook/fitness-deploy \
+          curl -fsS -X POST "$N8N_DEPLOY_WEBHOOK_URL" \
             -H "Content-Type: application/json" \
             -H "X-Deploy-Secret: $N8N_DEPLOY_SECRET" \
             -d '{"repo": "${{ github.repository }}", "commit": "${{ github.sha }}", "ref": "${{ github.ref }}", "triggered_by": "${{ github.actor }}"}'
